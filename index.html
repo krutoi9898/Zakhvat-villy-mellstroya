@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0a0e12" />
+  <title>ШТУРМ ВИЛЛЫ МЕЛЛСТРОЯ 3D v10 — WebGL FPS, FPV & Техника</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="gameRoot">
+  <!-- Основной WebGL 3D Canvas + 2D Оверлей для прицела/помех/FPV -->
+  <canvas id="glCanvas"></canvas>
+  <canvas id="overlayCanvas"></canvas>
+
+  <!-- Экран главного меню -->
+  <div id="startScreen" class="overlay-screen">
+    <div class="menu-card">
+      <div class="menu-header">
+        <img id="menuMellImg" class="menu-avatar" alt="Меллстрой" />
+        <div class="menu-title-wrap">
+          <span class="badge-live">3D WEBGL v10 • СБРОСЫ, АРТИЛЛЕРИЯ, ХАММАМ & КРОССОВКИ</span>
+          <h1>ШТУРМ ВИЛЛЫ МЕЛЛСТРОЯ 3D</h1>
+          <p class="subtitle">Настоящие 3D модели, одинаковые виллы без подсказок, танки, машины и ПВО от дронов</p>
+        </div>
+      </div>
+
+      <div class="briefing-grid">
+        <div class="brief-item">
+          <b>🏰 Одинаковые виллы (без меток!)</b>
+          <span>На карте 4 полностью одинаковые виллы — фейки НЕ помечаются! Только реальная разведка покажет, на какой из них сидит 3D Куб Меллстроя.</span>
+        </div>
+        <div class="brief-item">
+          <b>🔫 3D Автомат, Хэдшоты и Трупы</b>
+          <span>Полноценный 3D АК-47 с прицеливанием (ПКМ / кнопка 🎯), баллистика пуль, хэдшоты 1 выстрелом, 3D модели бойцов с телом и синей изолентой, трупы остаются!</span>
+        </div>
+        <div class="brief-item">
+          <b>🚜 Танки, Машины и ПВО-штурмовики</b>
+          <span>Покупай машины (25 ★) и танки (60 ★)! Но на технику летит больше вражеских FPV-дронов — сажай штурмовиков на броню для сбития! Попадание: −все штурмовики, а в кабину — −ты!</span>
+        </div>
+        <div class="brief-item">
+          <b>🏕 Окопы FPV-баз, Еда и Ракета</b>
+          <span>Окопы с блиндажами и антеннами, густой лес и кусты, логисты с рюкзаками еды, дроны (10/15 ★) и баллистическая ракета (100 ★, 1/7 виллы, 5 FPS).</span>
+        </div>
+      </div>
+
+      <div class="diff-section">
+        <label class="section-label">ВЫБЕРИ УРОВЕНЬ СЛОЖНОСТИ:</label>
+        <div class="diff-grid" id="diffSelector">
+          <button class="diff-btn" data-diff="easy">
+            <strong>ЛЁГКИЙ</strong>
+            <small>34 вояки • 2 враж. машины • Спокойный голод</small>
+          </button>
+          <button class="diff-btn active" data-diff="normal">
+            <strong>СРЕДНИЙ</strong>
+            <small>48 вояк • Машины + 1 враж. танк • Классика</small>
+          </button>
+          <button class="diff-btn" data-diff="hard">
+            <strong>СЛОЖНЫЙ</strong>
+            <small>64 вояки • Машины + танки • Жёсткие FPV</small>
+          </button>
+          <button class="diff-btn" data-diff="insane">
+            <strong>ХАРДКОР</strong>
+            <small>80 вояк • ТАНКИ МЕЛЛСТРОЯ ЧАСТО • Рой FPV</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="start-btn-row">
+        <button id="btnStartGame" class="btn-primary-big">НАЧАТЬ 3D ОПЕРАЦИЮ</button>
+        <button id="btnMenuFullscreen" class="btn-fs-menu" type="button" title="На весь экран">⛶ ПОЛНЫЙ ЭКРАН</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Игровой HUD -->
+  <div id="hud" class="hidden">
+    <!-- Верхняя панель статуса -->
+    <div class="top-bar">
+      <div class="stats-cluster">
+        <div class="stat-pill hp-pill">
+          <span class="lbl">HP</span>
+          <div class="bar-bg"><div id="hpBar" class="bar-fill green"></div></div>
+          <span id="hpVal" class="val">100</span>
+        </div>
+        <div class="stat-pill armor-pill">
+          <span class="lbl">🛡</span>
+          <div class="bar-bg"><div id="armorBar" class="bar-fill blue"></div></div>
+          <span id="armorVal" class="val">0</span>
+        </div>
+        <div class="stat-pill food-pill" id="foodPillBtn" title="Нажми или [H] чтобы съесть паёк из запаса">
+          <span class="lbl">🍔 ЕДА</span>
+          <div class="bar-bg"><div id="foodBar" class="bar-fill amber"></div></div>
+          <span id="foodVal" class="val">100%</span>
+          <span id="foodResVal" class="res-badge">🎒2</span>
+        </div>
+        <div class="stat-pill heat-pill">
+          <span class="lbl">👁 ПАЛЕВО</span>
+          <div class="bar-bg"><div id="heatBar" class="bar-fill red"></div></div>
+          <span id="heatVal" class="val">0%</span>
+        </div>
+        <div class="stat-pill pts-pill">
+          <span class="lbl">★</span>
+          <span id="ptsVal" class="val gold">0</span>
+        </div>
+        <div class="stat-pill ammo-pill">
+          <span class="lbl">🔫</span>
+          <span id="ammoVal" class="val">30/270</span>
+        </div>
+        <div class="stat-pill villa-pill">
+          <span class="lbl">🏰</span>
+          <span id="villaVal" class="val">7/7</span>
+        </div>
+      </div>
+
+      <!-- Мини-карта сверху справа -->
+      <div class="minimap-box" id="minimapBox" title="Раскрыть карту (M)">
+        <canvas id="minimapCanvas" width="150" height="150"></canvas>
+        <div class="minimap-label">КАРТА [M] ⤢</div>
+      </div>
+    </div>
+
+    <!-- Индикатор активного режима / цели / угрозы FPV -->
+    <div class="center-top-banner">
+      <div id="modeBadge" class="mode-badge">ОПЕРАТОР — В ОКОПЕ FPV</div>
+      <div id="objectiveText" class="objective-text">Разведай 4 одинаковые виллы и найди 3D Куб Меллстроя</div>
+      <div id="stealthBadge" class="stealth-badge hidden">🌿 СКРЫТ В КУСТАХ</div>
+      <div id="r280Alert" class="r280-alert hidden">⚠ ТРАССА Р-280: МИНЫ И ПОВЫШЕННЫЙ РОЙ FPV!</div>
+      <div id="enemyDroneAlert" class="drone-alert hidden">⚠ ВРАЖЕСКИЙ FPV-ДРОН НА ПОДЛЁТЕ!</div>
+      <div id="shahedAlert" class="shahed-alert hidden">🚨 ШАХЕД ЛЕТИТ НА ВАШЕ УКРЫТИЕ! В БЕТОННЫЙ БУНКЕР!</div>
+      <div id="krosSpeechBanner" class="kros-speech hidden"></div>
+      <div id="alertToast" class="alert-toast hidden"></div>
+    </div>
+
+    <!-- Панель FPV-дрона (Режим полёта: Занос/Без заноса + Автонаводка) -->
+    <div id="droneHud" class="drone-hud hidden">
+      <button id="btnDriftMode" class="veh-btn" type="button">✈ БЕЗ ЗАНОСА [C]</button>
+      <button id="btnAutoLock" class="veh-btn gold" type="button">🎯 АВТОНАВОДКА [T / 2×ТАП]</button>
+      <button id="btnDroneExit" class="veh-btn red" type="button">↩ ВЕРНУТЬ</button>
+    </div>
+
+    <!-- Панель техники (Танк / Машина + Оборона штурмовиками) -->
+    <div id="vehicleHud" class="vehicle-hud hidden">
+      <div class="veh-info">
+        <b id="vehName">🚙 МАШИНА</b>
+        <span id="vehHpText">HP: 100%</span>
+        <span id="vehDefenseText" class="veh-def">🛡 ПВО: 0/6 (0%)</span>
+      </div>
+      <div class="veh-actions">
+        <button id="btnMountNearby" class="veh-btn" type="button">+ ПОСАДИТЬ [V]</button>
+        <button id="btnQuickBuyMount" class="veh-btn gold" type="button">+ ШТУРМ НА БРОНЮ (5★)</button>
+        <button id="btnExitVehicle" class="veh-btn red" type="button">ВЫЙТИ [E]</button>
+      </div>
+    </div>
+
+    <!-- Виджет Стрима Меллстроя -->
+    <div id="streamWidget" class="stream-widget">
+      <div class="stream-header" id="streamToggleHeader">
+        <span class="live-dot">● LIVE</span>
+        <span class="stream-name">MELLSTROY</span>
+        <span id="streamViewers" class="stream-viewers">👁 148.2K</span>
+        <button id="btnToggleStream" class="stream-min-btn" type="button">−</button>
+      </div>
+      <div id="streamBody" class="stream-body">
+        <div class="stream-video-wrap">
+          <img id="streamMellImg" class="stream-img" alt="Стрим Меллстроя" />
+          <div id="streamCaption" class="stream-caption">«4 одинаковые виллы, угадай где я сижу ахахах»</div>
+        </div>
+        <div id="streamChat" class="stream-chat"></div>
+      </div>
+    </div>
+
+    <!-- Нижняя панель быстрого доступа -->
+    <div class="quick-dock" id="quickDock">
+      <button class="dock-btn active" id="btnUnitMain" data-action="main">
+        <span class="k">1</span>
+        <b>Окоп</b>
+        <small>Я</small>
+      </button>
+      <button class="dock-btn" id="btnSwitchTrooper" data-action="trooper">
+        <span class="k">2</span>
+        <b>Штурм</b>
+        <small id="trooperCountTag">0 жив</small>
+      </button>
+      <button class="dock-btn" id="btnLaunchAnalog" data-action="analog">
+        <span class="k">F</span>
+        <b>Аналог</b>
+        <small id="analogCountTag">15 шт</small>
+      </button>
+      <button class="dock-btn cyan" id="btnLaunchFiber" data-action="fiber">
+        <span class="k">G</span>
+        <b>Оптика</b>
+        <small id="fiberCountTag">0 шт</small>
+      </button>
+      <button class="dock-btn green" id="btnLaunchDrop" data-action="drop">
+        <span class="k">3</span>
+        <b>Сброс</b>
+        <small id="dropCountTag">3 шт</small>
+      </button>
+      <button class="dock-btn red" id="btnLaunchMissile" data-action="missile">
+        <span class="k">X</span>
+        <b>Ракета</b>
+        <small id="missileCountTag">0 шт</small>
+      </button>
+      <button class="dock-btn amber" id="btnEatReserve" data-action="eat">
+        <span class="k">H</span>
+        <b>Паёк</b>
+        <small id="eatDockTag">🎒2 шт</small>
+      </button>
+      <button class="dock-btn gold" id="btnOpenShop" data-action="shop">
+        <span class="k">B</span>
+        <b>Магаз</b>
+        <small>Техника</small>
+      </button>
+      <button class="dock-btn" id="btnMute" data-action="mute">
+        <span class="k">🔊</span>
+        <b>Звук</b>
+        <small id="muteTag">ВКЛ</small>
+      </button>
+    </div>
+
+    <!-- Контекстная кнопка действия (Еда / Плен / Сесть в машину или танк) -->
+    <button id="contextActionBtn" class="context-btn hidden" type="button">ДЕЙСТВИЕ [E]</button>
+
+    <!-- Динамический прицел -->
+    <div id="crosshair" class="crosshair">
+      <div class="ch-line ch-t"></div>
+      <div class="ch-line ch-b"></div>
+      <div class="ch-line ch-l"></div>
+      <div class="ch-line ch-r"></div>
+      <div class="ch-dot"></div>
+    </div>
+    <div id="hitmarker" class="hitmarker hidden">✕</div>
+
+    <!-- Сенсорное управление для телефона -->
+    <div id="mobileControls" class="mobile-controls">
+      <button id="btnMobFireLeft" class="mob-btn fire-left" type="button">🔥 ОГОНЬ</button>
+      <div id="joyZone" class="joy-zone">
+        <div class="joy-base">
+          <div id="joyStick" class="joy-stick"></div>
+        </div>
+      </div>
+
+      <div class="mobile-right-btns">
+        <div class="alt-btns hidden" id="droneAltBtns">
+          <button id="btnAltUp" class="mob-btn small" type="button">▲ ВВЕРХ</button>
+          <button id="btnAltDown" class="mob-btn small" type="button">▼ ВНИЗ</button>
+          <button id="btnReturnBase" class="mob-btn small warn" type="button">↩ БРОСИТЬ</button>
+        </div>
+        <div class="foot-btns" id="footMobBtns">
+          <button id="btnMobAim" class="mob-btn small cyan" type="button">🎯 ПРИЦЕЛ</button>
+          <button id="btnMobSprint" class="mob-btn small" type="button">🏃 БЕГ</button>
+          <button id="btnMobReload" class="mob-btn small" type="button">↻ ПЕРЕЗ</button>
+        </div>
+        <button id="btnMobFire" class="mob-btn fire" type="button">ОГОНЬ</button>
+      </div>
+    </div>
+
+    <div class="right-utility-btns">
+      <button id="btnFullscreen" class="util-btn" type="button" title="Полноэкранный режим [P]">⛶</button>
+      <button id="btnToggleTouch" class="util-btn" type="button" title="Сенсорные кнопки">📱</button>
+    </div>
+  </div>
+
+  <!-- Модальное окно МАГАЗИНА -->
+  <div id="shopModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🛒 ТАКТИЧЕСКИЙ МАГАЗИН И ТЕХНИКА</h2>
+        <div class="shop-pts">Очки: <b id="shopPtsVal">0</b> ★</div>
+        <button id="btnCloseShop" class="close-x" type="button">✕</button>
+      </div>
+      <div class="shop-grid">
+        <div class="shop-item blue-border">
+          <div class="si-top"><b>🦺 Броник (Бронежилет 6Б45)</b><span class="price">20 ★</span></div>
+          <p>Даёт 100 ед. брони активному бойцу! Гасит 65% урона от пуль, осколков и падающих обломков стен.</p>
+          <button class="buy-btn blue" data-buy="armor">КУПИТЬ БРОНИК (20 ★)</button>
+        </div>
+        <div class="shop-item">
+          <div class="si-top"><b>🔫 Штурмовик (от 1 лица / ПВО)</b><span class="price">5 ★</span></div>
+          <p>Спавнится у окопа. Управляй от 1 лица [2] ИЛИ сажай на броню танка/машины [V], чтобы сбивать вражеские FPV-дроны!</p>
+          <button class="buy-btn" data-buy="trooper">КУПИТЬ (5 ★)</button>
+        </div>
+        <div class="shop-item">
+          <div class="si-top"><b>🛸 Аналоговый FPV-дрон</b><span class="price">10 ★</span></div>
+          <p>Разведчик и камикадзе (+30 ★ за вояку). Ловит помехи РЭБ рядом с вышками и при высоком палеве.</p>
+          <button class="buy-btn" data-buy="analog">КУПИТЬ (10 ★)</button>
+        </div>
+        <div class="shop-item cyan-border">
+          <div class="si-top"><b>⚡ Оптоволоконный дрон</b><span class="price">15 ★</span></div>
+          <p>Чистейшая 3D картинка, 0% помех, полный иммунитет к РЭБ! Идеален для проверки вилл на наличие Куба Меллстроя.</p>
+          <button class="buy-btn cyan" data-buy="fiber">КУПИТЬ (15 ★)</button>
+        </div>
+        <div class="shop-item green-border">
+          <div class="si-top"><b>💣 Дрон со сбросом (3 бомбы)</b><span class="price">20 ★</span></div>
+          <p>Не взрывается сам — сбрасывает 3 гранаты сверху прямо в окопы, машины и на вояк! Можно вернуть на базу.</p>
+          <button class="buy-btn" data-buy="drop">КУПИТЬ СБРОС (20 ★)</button>
+        </div>
+        <div class="shop-item amber-border">
+          <div class="si-top"><b>🎯 Починить / Новая Артиллерия</b><span class="price">50 ★</span></div>
+          <p>Восстанавливает гаубицу на базе до 100% HP, если её уничтожили вражеские дроны или контрбатарейка!</p>
+          <button class="buy-btn amber" data-buy="artillery">ВОССТАНОВИТЬ АРТУ (50 ★)</button>
+        </div>
+        <div class="shop-item green-border">
+          <div class="si-top"><b>🚙 Машина (Бронепикап)</b><span class="price">25 ★</span></div>
+          <p>Быстрая доставка на штурм и эвакуация пленного! До 6 штурмовиков в кузове для ПВО. Осторожно: привлекает вражеские FPV!</p>
+          <button class="buy-btn" data-buy="car">КУПИТЬ МАШИНУ (25 ★)</button>
+        </div>
+        <div class="shop-item amber-border">
+          <div class="si-top"><b>🚜 Танк (ОБТ 125мм)</b><span class="price">60 ★</span></div>
+          <p>Мощная 3D пушка (сносит отряды и здания!) + броня + до 8 штурмовиков на десантной ПВО-обороне от вражеских дронов!</p>
+          <button class="buy-btn amber" data-buy="tank">КУПИТЬ ТАНК (60 ★)</button>
+        </div>
+        <div class="shop-item red-border">
+          <div class="si-top"><b>🚀 Баллистическая ракета</b><span class="price">100 ★</span></div>
+          <p>Сносит ровно 1/7 виллы (камера 5 FPS)! Убедись заранее, что бьёшь по НАСТОЯЩЕЙ вилле, а не по фейку!</p>
+          <button class="buy-btn red" data-buy="missile">КУПИТЬ РАКЕТУ (100 ★)</button>
+        </div>
+      </div>
+
+      <div class="trooper-manage">
+        <div class="tm-title">Отряд штурмовиков (переключение от 1 лица):</div>
+        <div id="trooperList" class="trooper-list">Пока нет купленных штурмовиков</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно БОЛЬШОЙ КАРТЫ -->
+  <div id="mapModal" class="modal-backdrop hidden">
+    <div class="modal-card map-card">
+      <div class="modal-head">
+        <h2>🗺 ТАКТИЧЕСКАЯ КАРТА РАЗВЕДКИ</h2>
+        <span id="mapStatsText" class="map-stats">Открыто: 5%</span>
+        <button id="btnCloseMap" class="close-x" type="button">✕</button>
+      </div>
+      <div class="map-toolbar">
+        <button id="btnMapZoomIn" class="map-tool-btn" type="button">🔍+ ПРИБЛИЗИТЬ</button>
+        <button id="btnMapZoomOut" class="map-tool-btn" type="button">🔍− ОТДАЛИТЬ</button>
+        <button id="btnMapReset" class="map-tool-btn" type="button">1×</button>
+        <button id="btnMapArtillery" class="map-tool-btn arty" type="button">💥 ОГОНЬ АРТЫ (0/3)</button>
+        <span id="mapZoomTag" class="map-zoom-tag">1.0×</span>
+      </div>
+      <div class="big-map-wrap">
+        <canvas id="bigMapCanvas" width="600" height="600"></canvas>
+      </div>
+      <div class="map-legend">
+        <span><i class="dot green"></i>Окопы FPV-баз</span>
+        <span><i class="dot cyan"></i>Ты / Дрон</span>
+        <span><i class="dot lime"></i>Штурмовики</span>
+        <span><i class="dot sky"></i>Своя техника</span>
+        <span><i class="dot crimson"></i>Враж. танк / машина</span>
+        <span><i class="dot red"></i>Вояки / Враж. FPV</span>
+        <span><i class="dot orange"></i>Логист / 🎒 Еда</span>
+        <span><i class="dot gold"></i>🏰 Виллы / 👑 Рил база</span>
+        <span><i class="dot slate"></i>🏢 Дома / Сёла</span>
+        <span><i class="dot teal"></i>🛡 Бетонные укрытия</span>
+        <span><i class="dot hammam"></i>🧖 Хаммам (Сейф-зона + Кроссовки)</span>
+        <span><i class="dot arty"></i>💥 Артиллерия</span>
+        <span><i class="dot bridge"></i>🛣 Трасса Р-280 / Мост (можно чинить) / Мины</span>
+      </div>
+      <div class="map-tip">Приблизь карту (🔍+ / колесо мыши ≥1.6×) — вояки автоматически пометятся! Нажми «💥 ОГОНЬ АРТЫ» и кликни по цели для залпа гаубицы.</div>
+    </div>
+  </div>
+
+  <!-- Экран ПОБЕДЫ / ПОРАЖЕНИЯ -->
+  <div id="endScreen" class="overlay-screen hidden">
+    <div class="menu-card end-card">
+      <img id="endMellImg" class="end-avatar" alt="Меллстрой" />
+      <h1 id="endTitle">ПОБЕДА!</h1>
+      <p id="endSubtitle" class="end-sub"></p>
+      <div id="endStats" class="end-stats"></div>
+      <button id="btnRestart" class="btn-primary-big">ИГРАТЬ СНОВА</button>
+    </div>
+  </div>
+
+</div>
+  <script src="assets.js"></script>
+  <script src="renderer3d.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
